@@ -268,16 +268,23 @@ class MinwonAssistant:
         return [n for n in pick if n in names]
 
 
+def dept_name(dept, agency):
+    """담당부서 표기를 '과' 단위로 통일: 기관명·지역·소속기관(경찰서·세무서·교육지원청 등)을 떼고 마지막 단위만 남김.
+    예) 경기도북부경찰청 일산동부경찰서 청문감사인권관 → 청문감사인권관, 스마트도시국 도로과 → 도로과"""
+    name = (dept or "").replace(agency or "", "").strip()
+    return name.split()[-1] if name.split() else "(부서 정보 없음)"
+
+
 def dept_from_hits(hits, agency=None, k=3):
     """전용 분류 모델이 없는 기관용: 유사 과거 사례의 담당부서를 순위 가중(1/순위)으로 투표.
-    시·군·구는 지역명을 떼고 부서명(예: 교통행정과)만 모아 여러 지자체 사례를 함께 집계."""
-    score = {}
+    기관마다 국·소속기관 이름이 달라 모든 기관을 '과' 단위로 모아 집계한다.
+    반환: [(부서명, 비율, 근거 사례 수)]"""
+    score, count = {}, {}
     for i, h in enumerate(hits, 1):
         if agency and agency not in (h["agency"], h.get("group")):
             continue
-        name = (h["dept"] or "").replace(h["agency"], "").strip() or "(부서 정보 없음)"
-        if h.get("group") == SIGUNGU and name.split():
-            name = name.split()[-1]  # 지자체마다 국 이름이 달라 '과' 단위로 집계 (예: 스마트도시국 도로과 → 도로과)
+        name = dept_name(h["dept"], h["agency"])
         score[name] = score.get(name, 0) + 1 / i
+        count[name] = count.get(name, 0) + 1
     total = sum(score.values()) or 1
-    return sorted(((n, s / total) for n, s in score.items()), key=lambda x: -x[1])[:k]
+    return sorted(((n, s / total, count[n]) for n, s in score.items()), key=lambda x: -x[1])[:k]
