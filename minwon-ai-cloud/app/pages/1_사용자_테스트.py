@@ -9,13 +9,14 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from rag.user_test import SURVEY_ITEMS, TASKS, log_survey, log_task, plan_for  # noqa: E402
-from style import header  # noqa: E402
+from style import header, nav  # noqa: E402
 
 st.set_page_config(page_title="사용자 테스트 · 민원도우미 AI", page_icon="🧪", layout="wide")
 tasks = json.loads(TASKS.read_text(encoding="utf-8"))
 S = st.session_state
 S.setdefault("ut_step", "intro")
 
+nav()
 header()
 st.title("🧪 민원 회신 작성 테스트")
 
