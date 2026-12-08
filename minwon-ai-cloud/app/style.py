@@ -61,6 +61,17 @@ div.stButton > button[kind="secondary"] { border-radius:999px; border-color:#C9D
 """
 
 
+def nav():
+    """사이드바 메뉴: 기본 자동 목록(파일 이름 'streamlit app' 노출)을 끄고 한글 메뉴로 표시."""
+    st.sidebar.markdown("### 📋 메뉴")
+    try:
+        st.sidebar.page_link("streamlit_app.py", label="민원 분석", icon="🏛️")
+        st.sidebar.page_link("pages/1_사용자_테스트.py", label="사용자 테스트", icon="🧪")
+    except Exception:  # noqa: BLE001  페이지 단독 실행(테스트 등)일 때는 메뉴 없이 진행
+        pass
+    st.sidebar.divider()
+
+
 def header(active="민원 안내"):
     st.markdown(CSS, unsafe_allow_html=True)
     st.markdown(f"""

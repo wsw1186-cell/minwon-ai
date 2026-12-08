@@ -8,7 +8,7 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from rag.pipeline import MinwonAssistant, dept_from_hits, draft_answer  # noqa: E402
-from style import footer, header, section, steps  # noqa: E402
+from style import footer, header, nav, section, steps  # noqa: E402
 
 st.set_page_config(page_title="민원도우미 AI", page_icon="🏛️", layout="wide")
 
@@ -36,7 +36,8 @@ def _use_example(text):
     st.session_state["query"] = text  # 위젯 생성 전에 실행되도록 콜백으로 설정
 
 
-# ---------------- 사이드바: 담당자 설정 ----------------
+# ---------------- 사이드바: 메뉴 · 담당자 설정 ----------------
+nav()
 st.sidebar.markdown("### ⚙️ 담당자 설정")
 agency_opt = st.sidebar.selectbox("검색할 기관", ["자동 추천"] + AGENCIES)
 k = st.sidebar.slider("참고할 유사 사례 수", 3, 8, 5)
@@ -44,21 +45,23 @@ LLM_OK = assistant.llm_ok
 use_llm = st.sidebar.checkbox("로컬 LLM으로 답변 초안 생성", value=LLM_OK, disabled=not LLM_OK,
                               help="Ollama의 EXAONE 3.5 2.4B를 PC에서 실행합니다 (약 10~30초).")
 st.sidebar.caption("검색 방식: " + ("의미 검색(bge-m3 임베딩)" if LLM_OK else "키워드 검색(BM25) — Ollama 미연결"))
-st.sidebar.caption("사용자 테스트는 왼쪽 위 페이지 목록에서 열 수 있어요.")
 
 # ---------------- 머리글 · 안내 ----------------
 header()
 st.markdown("""
 <div class="mw-hero">
   <h1>민원, 신청하기 전에 미리 확인하세요</h1>
-  <p>민원 내용을 적으면 처리 기관과 담당 부서를 추천하고, 비슷한 과거 민원의 공식 답변을 찾아 근거가 확인된 답변 초안을 만들어 드립니다.</p>
+  <p>{lead}</p>
   <div class="mw-stats">
     <div class="mw-stat"><b>14,655</b>건 과거 민원 답변</div>
     <div class="mw-stat"><b>139</b>개 시·군·구 사례</div>
-    <div class="mw-stat"><b>문장별</b> 근거 확인</div>
+    <div class="mw-stat">{feat}</div>
     <div class="mw-stat"><b>{mode}</b></div>
   </div>
-</div>""".replace("{mode}", "로컬 실행 · 외부 전송 없음" if LLM_OK else "온라인 시연판 · 키워드 검색"), unsafe_allow_html=True)
+</div>""".replace("{feat}", "<b>문장별</b> 근거 확인" if LLM_OK else "<b>지역별</b> 사례 우선").replace("{mode}", "로컬 실행 · 외부 전송 없음" if LLM_OK else "온라인 시연판 · 키워드 검색").replace(
+    "{lead}", "민원 내용을 적으면 처리 기관과 담당 부서를 추천하고, 비슷한 과거 민원의 공식 답변을 찾아 근거가 확인된 답변 초안을 만들어 드립니다."
+    if LLM_OK else "민원 내용을 적으면 처리 기관과 담당 부서를 추천하고, 비슷한 과거 민원의 공식 답변을 찾아 드립니다. "
+    "(근거 검증 답변 초안은 PC 로컬 실행판에서 제공)"), unsafe_allow_html=True)
 if not LLM_OK:
     st.info("온라인 시연판입니다. 서버에 로컬 AI 모델(Ollama)이 없어 **키워드 검색**으로 동작하며, **답변 초안 생성은 로컬 실행에서만** 가능합니다. "
             "처리 기관·부서 추천, 지역별 유사 사례 검색은 그대로 사용할 수 있어요.")
@@ -121,6 +124,8 @@ with tab1:
         st.markdown("**처리 기관 유형 (상위 3)**")
         for name, p in res["agencies"]:
             st.progress(p, text=f"{name}  ·  {p:.0%}")
+        if res["agencies"][0][1] < 0.5 and not res["target"]:
+            st.warning("민원 내용만으로는 기관 유형이 뚜렷하지 않아요. 전체 기관에서 사례를 찾았으니 담당자 확인이 필요합니다.")
     with c2.container(border=True):
         if top_agency in res["depts"]:
             st.markdown(f"**{top_agency} 담당 국 (상위 3)**" + ("  \n서울특별시교육청 조직 기준" if "교육청" in top_agency else ""))
@@ -132,9 +137,11 @@ with tab1:
             votes = dept_from_hits(res["hits"], agency=top_agency)
             st.markdown(f"**{top_agency} 담당 부서 (유사 사례 기반)**")
             if votes:
-                for name, p in votes:
-                    st.progress(p, text=f"{name}  ·  {p:.0%}")
-                st.caption("비슷한 과거 민원을 처리한 부서를 순위 가중으로 집계했어요. 시·군·구는 여러 지자체 사례의 부서명을 함께 모았어요.")
+                for name, p, n in votes:
+                    st.progress(p, text=f"{name}  ·  {p:.0%}  (근거 사례 {n}건)")
+                if votes[0][2] < 2:
+                    st.warning("1순위 부서를 뒷받침하는 사례가 1건뿐이라 신뢰도가 낮아요. '유사 사례' 탭에서 내용이 맞는지 확인해 주세요.")
+                st.caption("비슷한 과거 민원을 처리한 부서를 순위 가중으로 집계했어요. 기관·지역마다 국 이름이 달라 '과' 단위로 모았어요.")
             else:
                 st.caption("검색된 유사 사례 중 이 기관의 사례가 없어 부서를 추천할 수 없어요.")
     st.caption(scope)
