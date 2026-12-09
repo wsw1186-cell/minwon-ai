@@ -1,0 +1,13 @@
+{
+ "text_title": {
+  "accuracy": 0.9293,
+  "macro_f1": 0.9209
+ },
+ "text_full": {
+  "accuracy": 0.9678,
+  "macro_f1": 0.9573
+ },
+ "n_train": 1241,
+ "n_test": 311,
+ "n_labels": 6
+}
